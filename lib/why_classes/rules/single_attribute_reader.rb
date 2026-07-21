@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../rule"
+require_relative "../correctors/polymorphic_function_corrector"
 
 module WhyClasses
   module Rules
@@ -10,6 +11,10 @@ module WhyClasses
     class SingleAttributeReader < Rule
       def self.description
         "Instance method that only reads one field -> consider a freestanding polymorphic function."
+      end
+
+      def self.tier
+        :unsafe
       end
 
       def on_class(node)
@@ -27,10 +32,32 @@ module WhyClasses
           add_offense(
             method,
             message: "#{s.name}##{method.children[0]} only reads @#{field}; it isn't tied to #{s.name}.",
-            suggestion: "A freestanding function is more flexible and works on any object " \
-                        "exposing `#{field}`:\n" \
-                        "    def #{method.children[0]}(#{field})\n      # use #{field} directly\n    end"
+            suggestion: suggestion(method, field),
+            corrector: build_corrector(node, s, method)
           )
+        end
+      end
+
+      private
+
+      def build_corrector(class_node, shape, method)
+        return nil unless Correctors::PolymorphicFunctionCorrector.correctable?(shape, method)
+
+        Correctors::PolymorphicFunctionCorrector.corrector(class_node, method, style: parameter_style)
+      end
+
+      def parameter_style
+        rule_option("ParameterStyle", "entity").to_sym
+      end
+
+      def suggestion(method, field)
+        name = method.children[0]
+        if parameter_style == :attribute
+          "A freestanding function is more flexible; pass the value directly:\n" \
+            "    def #{name}(#{field})\n      # use #{field} instead of @#{field}\n    end"
+        else
+          "A freestanding function works on any object exposing `#{field}`:\n" \
+            "    def #{name}(entity)\n      # use entity.#{field} instead of @#{field}\n    end"
         end
       end
     end
