@@ -1,0 +1,69 @@
+# Default configuration for why-classes.
+# A project `.why-classes.yml` is deep-merged over this file.
+
+AllRules:
+  Include:
+    - "**/*.rb"
+  Exclude:
+    - "db/**/*"
+    - "vendor/**/*"
+    - "node_modules/**/*"
+    - "tmp/**/*"
+    - "spec/fixtures/**/*"
+    - "test/fixtures/**/*"
+  # Rails-aware suppression and advice. Harmless on plain-Ruby projects.
+  Rails: true
+
+Rules:
+  DataBucket:
+    Enabled: true
+    Autocorrect: true          # Suggested-tier: eligible for --fix
+    # attr_reader-only buckets become Data.define; attr_accessor/attr_writer
+    # (mutation expected) become Struct.new. Set PreferData: true to always
+    # emit Data.define regardless of mutability.
+    PreferData: false
+
+  StatelessSingletonMethods:
+    Enabled: true
+    Autocorrect: false         # Unsafe-tier: advice-only for now (--fix-unsafe later)
+
+  FunctionBucket:
+    Enabled: true
+    Autocorrect: false
+    MethodNames:
+      - call
+      - perform
+      - run
+      - execute
+
+  InheritanceForMixins:
+    Enabled: true              # advice only
+
+  InvalidInitialState:
+    Enabled: true              # advice only
+
+  SingleAttributeReader:
+    Enabled: false             # noisy; opt-in
+
+Rails:
+  # Subclasses of these legitimately must be classes -> suppress the
+  # "shouldn't be a class" family of rules on them.
+  FrameworkBaseClasses:
+    - ActiveRecord::Base
+    - ApplicationRecord
+    - ActionController::Base
+    - ApplicationController
+    - ActionController::API
+    - ActiveJob::Base
+    - ApplicationJob
+    - ActionMailer::Base
+    - ApplicationMailer
+    - ActiveModel::Serializer
+  # Lean mixins suggested by InheritanceForMixins.
+  MixinSuggestions:
+    ActiveRecord::Base:
+      - ActiveModel::Model
+      - ActiveModel::Validations
+    ApplicationRecord:
+      - ActiveModel::Model
+      - ActiveModel::Validations
