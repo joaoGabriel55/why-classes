@@ -19,12 +19,31 @@ detection and autocorrection share one coordinate system.
 
 | Rule | Smell | Suggests | Autocorrect |
 |------|-------|----------|-------------|
-| `DataBucket` | `attr_*` + a field-assigning `initialize`, no behaviour | `Struct.new` / `Data.define` | ✅ `--fix` |
-| `StatelessSingletonMethods` | only `self.` methods, no state | `module` + `extend self` | advice |
-| `FunctionBucket` | a single `call`/`perform`/`run`, no state | `module_function` | advice |
+| `DataBucket` | `attr_*` + a field-assigning `initialize`, no behaviour | `Struct.new` / `Data.define` | ✅ `--fix` (safe) |
+| `StatelessSingletonMethods` | only `self.` methods, no state | `module` + `extend self` | ⚠️ `--fix-unsafe` |
+| `FunctionBucket` | a single `call`/`perform`/`run`, no state | `module_function` | ⚠️ `--fix-unsafe` |
 | `InvalidInitialState` | `initialize` leaves a field `nil`, needs a setter first | pass it in / drop the object | advice |
 | `InheritanceForMixins` | inheriting a fat base (`< ActiveRecord::Base`) for behaviour | include only the mixins you use | advice |
-| `SingleAttributeReader` | a method that only reads one field | a freestanding function | advice (off by default) |
+| `SingleAttributeReader` | a method that only reads one field | a freestanding function | ⚠️ `--fix-unsafe` (off by default) |
+
+**Autocorrect tiers.** `--fix` applies only the *safe* tier (`DataBucket`): a
+self-contained, within-file transform. The *unsafe* tier (`StatelessSingletonMethods`,
+`FunctionBucket`, `SingleAttributeReader`) is mechanically correct in the file but can
+break call sites in files this tool never saw — `Foo.new`, subclassing, `Foo.new.call`,
+or `person.age` becoming `age(person)` — so it is opt-in via `--fix-unsafe` (which
+implies `--fix`). Always review the diff. Run `--list-rules` to see each rule's tier.
+
+`SingleAttributeReader` extracts an instance method that only reads one field into a
+freestanding function (Thomas's "decoupled polymorphism"). Two `ParameterStyle`s:
+
+```ruby
+# before                              # entity (default)          # attribute
+class Person                          def age_in_seconds(entity)  def age_in_seconds(date_of_birth)
+  def age_in_seconds            =>      Time.now -                  Time.now - date_of_birth
+    Time.now - @date_of_birth             entity.date_of_birth    end
+  end                                 end
+end
+```
 
 `attr_reader`-only buckets become immutable `Data.define`; `attr_accessor`/`attr_writer`
 buckets (mutation expected) become `Struct.new`.
@@ -44,7 +63,9 @@ why-classes                       # scan the current directory, report + suggest
 why-classes app/models/point.rb   # scan one file
 why-classes --diff app/           # preview the rewrites as a unified diff
 why-classes --fix app/            # apply the safe (DataBucket) rewrites
+why-classes --fix-unsafe app/     # also rewrite stateless classes -> modules
 why-classes --only DataBucket app # run a single rule
+why-classes --cache app/          # cache results for faster re-scans
 why-classes --format json app     # machine-readable output
 why-classes --list-rules          # list every rule
 ```
@@ -63,13 +84,17 @@ app/models/point.rb:1:1: [DataBucket] [correctable] Point is a data bucket: it o
 | Flag | Meaning |
 |------|---------|
 | `--diff`, `--dry-run` | show a diff of proposed rewrites; write nothing |
-| `-a`, `--fix` | apply suggested (safe-tier) corrections and write files |
-| `--fix-unsafe` | also apply unsafe-tier corrections (reserved for future rules) |
+| `-a`, `--fix` | apply safe-tier corrections (`DataBucket`) and write files |
+| `--fix-unsafe` | also apply unsafe-tier corrections (module / `module_function`); implies `--fix` |
 | `--only A,B` / `--except A,B` | select rules |
 | `--format progress\|clang\|json\|diff` | output format (default `progress`) |
 | `--config PATH` | use a specific `.why-classes.yml` |
 | `--[no-]rails` | toggle Rails awareness |
 | `--fail-level none\|convention\|warning` | CI exit-code threshold (default `convention`) |
+| `--cache` / `--cache-dir PATH` | cache results on disk for faster re-scans (report modes only) |
+| `--list-rules` | list every rule with its tier (`[--fix]` / `[--fix-unsafe]` / `[advice]`) |
+| `-v`, `--version` | print the version and exit |
+| `-h`, `--help` | print usage and exit |
 
 Exit codes: `0` clean (or below the fail level), `1` offenses found, `2` usage error.
 
