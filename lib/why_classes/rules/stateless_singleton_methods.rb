@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../rule"
+require_relative "../correctors/stateless_module_corrector"
 
 module WhyClasses
   module Rules
@@ -12,12 +13,21 @@ module WhyClasses
         "Class with only class methods and no state -> use a module with `extend self`."
       end
 
+      def self.tier
+        :unsafe
+      end
+
       def on_class(node)
         s = shape(node)
         return if s.name.nil?
         return if s.superclass? # inheritance is a separate concern (see InheritanceForMixins)
         return if configuration.framework_base_class?(s.superclass)
         return unless only_singleton_methods?(s)
+
+        corrector =
+          if Correctors::StatelessModuleCorrector.correctable?(s)
+            Correctors::StatelessModuleCorrector.corrector(node)
+          end
 
         add_offense(
           node,
@@ -26,7 +36,8 @@ module WhyClasses
           suggestion: "Make it a module and expose the methods with `extend self`:\n" \
                       "    module #{s.name}\n      def #{example_method(s)}(...)\n        ...\n      end\n\n" \
                       "      private\n      # helper methods here are now genuinely private\n\n" \
-                      "      extend self\n    end"
+                      "      extend self\n    end",
+          corrector: corrector
         )
       end
 
@@ -38,8 +49,8 @@ module WhyClasses
         return false unless s.attr_fields.empty?
         return false if s.uses_metaprogramming?
 
-        # Allow only constants / comments as other statements.
-        s.other_statements.all? { |n| %i[casgn].include?(n.type) }
+        # Allow only constants and `class << self` blocks as other statements.
+        s.other_statements.all? { |n| %i[casgn sclass].include?(n.type) }
       end
 
       def example_method(s)

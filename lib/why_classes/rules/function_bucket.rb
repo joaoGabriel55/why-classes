@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../rule"
+require_relative "../correctors/function_bucket_corrector"
 
 module WhyClasses
   module Rules
@@ -13,6 +14,10 @@ module WhyClasses
         "Class with a single call/perform/run method and no state -> use a module function."
       end
 
+      def self.tier
+        :unsafe
+      end
+
       def on_class(node)
         s = shape(node)
         return if s.name.nil?
@@ -20,14 +25,21 @@ module WhyClasses
         return if s.superclass? # framework/base subclasses handled above; other inheritance is separate
         return unless function_bucket?(s)
 
-        method = s.behavior_methods.first.children[0]
+        method_node = s.behavior_methods.first
+        method = method_node.children[0]
+        corrector =
+          if Correctors::FunctionBucketCorrector.correctable?(s)
+            Correctors::FunctionBucketCorrector.corrector(node, method_node)
+          end
+
         add_offense(
           node,
           message: "#{s.name} is a bucket for a single function (`##{method}`) with no state.",
           suggestion: "Prefer a module function or a plain method:\n" \
                       "    module #{s.name}\n      module_function\n\n" \
                       "      def #{method}(...)\n        ...\n      end\n    end\n" \
-                      "  Callers become `#{s.name}.#{method}(...)` with no throwaway instance."
+                      "  Callers become `#{s.name}.#{method}(...)` with no throwaway instance.",
+          corrector: corrector
         )
       end
 
