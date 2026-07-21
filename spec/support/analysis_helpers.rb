@@ -16,11 +16,13 @@ module AnalysisHelpers
     runner.offenses_for(WhyClasses::SourceFile.new(path, source))
   end
 
-  # Apply --fix corrections to source and return the rewritten string.
-  def autocorrect(source, only: nil, configuration: config, path: "(test).rb")
+  # Apply corrections to source and return the rewritten string.
+  def autocorrect(source, only: nil, configuration: config, path: "(test).rb", fix_unsafe: false)
     source_file = WhyClasses::SourceFile.new(path, source)
     offenses = analyze(source, only: only, configuration: configuration, path: path)
-    correctable = offenses.select { |o| o.correctable? && configuration.autocorrect?(o.rule_name) }
+    correctable = WhyClasses::CorrectionPlan.applicable(
+      offenses, configuration: configuration, fix_unsafe: fix_unsafe
+    )
     WhyClasses::Correction.apply(source_file, correctable).source
   end
 

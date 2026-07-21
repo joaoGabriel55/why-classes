@@ -17,8 +17,11 @@ module WhyClasses
     :correctable,
     :corrector
   ) do
+    # Whether a corrector is available (display marker). Stays true across cache
+    # round-trips even though the non-serializable corrector proc is dropped;
+    # actually applying an edit checks #corrector directly (see CorrectionPlan).
     def correctable?
-      correctable && !corrector.nil?
+      correctable
     end
 
     # Sort key: by position within a file.

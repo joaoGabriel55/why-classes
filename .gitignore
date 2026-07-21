@@ -2,6 +2,7 @@
 /pkg/
 /tmp/
 /coverage/
+/.why-classes-cache/
 *.gem
 Gemfile.lock
 .DS_Store

@@ -49,6 +49,20 @@ RSpec.describe WhyClasses::CLI do
     expect(File.read(path)).to eq("Point = Data.define(:x, :y)\n")
   end
 
+  it "leaves unsafe-tier smells untouched with plain --fix" do
+    original = "class CreateUser\n  def call\n    :ok\n  end\nend\n"
+    path = write("svc.rb", original)
+    run(["--fix", path])
+    expect(File.read(path)).to eq(original)
+  end
+
+  it "rewrites unsafe-tier smells with --fix-unsafe" do
+    path = write("svc.rb", "class CreateUser\n  def call\n    :ok\n  end\nend\n")
+    run(["--fix-unsafe", path])
+    expect(File.read(path)).to include("module CreateUser")
+    expect(File.read(path)).to include("module_function")
+  end
+
   it "does not write files with --diff" do
     original = "class Point\n  attr_reader :x\n  def initialize(x) = @x = x\nend\n"
     path = write("point.rb", original)

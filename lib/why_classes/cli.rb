@@ -50,13 +50,18 @@ module WhyClasses
 
         o.on("--diff", "--dry-run", "Show a diff of proposed rewrites; write nothing") { @collected[:mode] = :diff }
         o.on("-a", "--fix", "Apply suggested (safe-tier) corrections and write files") { @collected[:mode] = :fix }
-        o.on("--fix-unsafe", "Also apply unsafe-tier corrections") { @collected[:fix_unsafe] = true }
+        o.on("--fix-unsafe", "Also apply unsafe-tier corrections (implies --fix)") do
+          @collected[:fix_unsafe] = true
+          @collected[:mode] ||= :fix
+        end
         o.on("--only RULES", Array, "Run only these rules") { |v| @collected[:only] = v }
         o.on("--except RULES", Array, "Skip these rules") { |v| @collected[:except] = v }
         o.on("--format FORMAT", "Output format: #{VALID_FORMATS.join(', ')}") { |v| @collected[:format] = v }
         o.on("--config PATH", "Path to a .why-classes.yml") { |v| @collected[:config_path] = v }
         o.on("--[no-]rails", "Toggle Rails awareness") { |v| @collected[:rails] = v }
         o.on("--fail-level LEVEL", "CI exit threshold: #{VALID_FAIL_LEVELS.join(', ')}") { |v| @collected[:fail_level] = v }
+        o.on("--cache", "Cache analysis results on disk (report modes only)") { @collected[:cache] = true }
+        o.on("--cache-dir PATH", "Directory for the cache (default .why-classes-cache)") { |v| @collected[:cache_dir] = v }
         o.on("--list-rules", "List all rules and exit") { list_rules_and_exit }
         o.on("-v", "--version", "Print version and exit") { print_version_and_exit }
         o.on("-h", "--help", "Print this help and exit") { print_help_and_exit(o) }
@@ -73,9 +78,15 @@ module WhyClasses
       end
     end
 
+    TIER_LABELS = {
+      suggested: "[--fix]       ",
+      unsafe: "[--fix-unsafe]",
+      none: "[advice]      "
+    }.freeze
+
     def list_rules_and_exit
       Registry.all.sort_by(&:rule_name).each do |rule|
-        mark = rule.autocorrectable? ? "[correctable]" : "[advice]    "
+        mark = TIER_LABELS.fetch(rule.tier, "[advice]      ")
         @io.puts "#{mark} #{rule.rule_name.ljust(28)} #{rule.description}"
       end
       @early_exit = 0

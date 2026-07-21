@@ -25,7 +25,16 @@ module WhyClasses
 
       # Whether this rule can ever autocorrect. Advice-only rules return false.
       def autocorrectable?
-        false
+        tier != :none
+      end
+
+      # Autocorrection tier:
+      #   :suggested -- mechanical and low-risk; applied by --fix
+      #   :unsafe    -- correct in-file but may break cross-file call sites;
+      #                 applied only by --fix-unsafe
+      #   :none      -- advice only, no corrector
+      def tier
+        :none
       end
 
       def inherited(subclass)

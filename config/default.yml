@@ -44,6 +44,10 @@ Rules:
 
   SingleAttributeReader:
     Enabled: false             # noisy; opt-in
+    # Freestanding function shape used by --fix-unsafe:
+    #   entity    -> def age_in_seconds(entity);  entity.date_of_birth ...
+    #   attribute -> def age_in_seconds(date_of_birth); date_of_birth ...
+    ParameterStyle: entity
 
 Rails:
   # Subclasses of these legitimately must be classes -> suppress the

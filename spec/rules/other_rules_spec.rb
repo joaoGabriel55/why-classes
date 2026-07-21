@@ -13,7 +13,7 @@ RSpec.describe "advice-only rules" do
 
       offenses = analyze(source, only: "StatelessSingletonMethods")
       expect(rule_names(offenses)).to eq(["StatelessSingletonMethods"])
-      expect(offenses.first).not_to be_correctable
+      expect(offenses.first).to be_correctable
     end
 
     it "ignores a class that also has instance methods" do
@@ -157,6 +157,23 @@ RSpec.describe "advice-only rules" do
     it "is disabled by default" do
       expect(WhyClasses::Registry.active(configuration: config).map(&:rule_name))
         .not_to include("SingleAttributeReader")
+    end
+
+    it "is forced on when named explicitly in --only (mirrors RuboCop)" do
+      source = <<~RUBY
+        class Person
+          def initialize(dob)
+            @dob = dob
+          end
+
+          def age
+            Time.now - @dob
+          end
+        end
+      RUBY
+
+      # No config change -- the rule is Enabled: false, but --only forces it.
+      expect(rule_names(analyze(source, only: "SingleAttributeReader"))).to eq(["SingleAttributeReader"])
     end
   end
 end
