@@ -7,7 +7,7 @@ Gem::Specification.new do |spec|
   spec.name        = "why-classes"
   spec.version     = WhyClasses::VERSION
   spec.authors     = ["Gabriel Quaresma"]
-  spec.email       = ["gabriel.quaresma@codeminer42.com"]
+  spec.email       = ["j.quaresmasantos_98@hotmail.com"]
 
   spec.summary     = "Detect over-use of classes in Ruby and refactor toward modules, Struct and Data."
   spec.description = <<~DESC
@@ -20,7 +20,7 @@ Gem::Specification.new do |spec|
     automatically with --fix.
   DESC
 
-  spec.homepage      = "https://github.com/gabriel-quaresma/why-classes"
+  spec.homepage      = "https://github.com/joaoGabriel55/why-classes"
   spec.license       = "MIT"
   spec.required_ruby_version = ">= 3.2.0"
 
