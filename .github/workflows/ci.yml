@@ -43,4 +43,7 @@ jobs:
           bundler-cache: true
           ruby-version: .ruby-version
 
+      - name: Update RubyGems
+        run: gem update --system
+
       - uses: rubygems/release-gem@v1
