@@ -13,7 +13,9 @@ module WhyClasses
     :format,
     :config_path,
     :rails,
-    :fail_level
+    :fail_level,
+    :cache,
+    :cache_dir
   ) do
     def self.defaults(**overrides)
       new(**{
@@ -25,7 +27,9 @@ module WhyClasses
         format: "progress",
         config_path: nil,
         rails: nil,
-        fail_level: "convention"
+        fail_level: "convention",
+        cache: false,
+        cache_dir: ".why-classes-cache"
       }.merge(overrides))
     end
   end

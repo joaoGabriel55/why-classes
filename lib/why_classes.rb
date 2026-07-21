@@ -12,6 +12,7 @@ require_relative "why_classes/configuration"
 require_relative "why_classes/config_loader"
 require_relative "why_classes/disable_comments"
 require_relative "why_classes/correction"
+require_relative "why_classes/correction_plan"
 require_relative "why_classes/file_finder"
 
 # Rules self-register with the Registry when required.

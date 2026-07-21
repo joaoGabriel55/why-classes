@@ -6,6 +6,8 @@ require_relative "source_file"
 require_relative "file_finder"
 require_relative "disable_comments"
 require_relative "correction"
+require_relative "correction_plan"
+require_relative "cache"
 require_relative "formatters/progress_formatter"
 require_relative "formatters/clang_formatter"
 require_relative "formatters/json_formatter"
@@ -60,7 +62,7 @@ module WhyClasses
     end
 
     def process(source_file)
-      offenses = offenses_for(source_file)
+      offenses = analyze_with_cache(source_file)
       corrected, applied = maybe_correct(source_file, offenses)
       FileReport.new(
         path: source_file.path,
@@ -74,9 +76,9 @@ module WhyClasses
     def maybe_correct(source_file, offenses)
       return [source_file.source, 0] unless correcting?
 
-      correctable = offenses.select do |offense|
-        offense.correctable? && @configuration.autocorrect?(offense.rule_name)
-      end
+      correctable = CorrectionPlan.applicable(
+        offenses, configuration: @configuration, fix_unsafe: @options.fix_unsafe
+      )
       result = Correction.apply(source_file, correctable)
       write_file(source_file.path, result.source) if @options.mode == :fix && result.source != source_file.source
       [result.source, result.applied]
@@ -84,6 +86,28 @@ module WhyClasses
 
     def correcting?
       %i[fix diff].include?(@options.mode)
+    end
+
+    # Cache is only consulted in report modes: correcting needs live corrector
+    # procs, which are never serialized.
+    def analyze_with_cache(source_file)
+      return offenses_for(source_file) unless cache
+
+      cache.fetch(source_file) || cache.store(source_file, offenses_for(source_file))
+    end
+
+    def cache
+      return @cache if defined?(@cache)
+
+      @cache =
+        if @options.cache && !correcting?
+          require "json"
+          Cache.new(
+            dir: @options.cache_dir,
+            config_digest: Digest::SHA256.hexdigest(@configuration.raw.to_json),
+            rule_names: Registry.active(configuration: @configuration, only: @options.only, except: @options.except).map(&:rule_name)
+          )
+        end
     end
 
     def write_file(path, source)

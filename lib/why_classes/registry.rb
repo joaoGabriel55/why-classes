@@ -29,10 +29,17 @@ module WhyClasses
     end
 
     # Resolve the rule classes to run given config + CLI selection.
+    #
+    # An explicit --only forces the listed rules on even if they are disabled by
+    # default/config (mirrors RuboCop's --only); otherwise the config's Enabled
+    # flag decides.
     def active(configuration:, only: nil, except: nil)
-      selected = all
-      selected = selected.select { |r| Array(only).include?(r.rule_name) } if only && !only.empty?
-      selected = selected.reject { |r| Array(except).include?(r.rule_name) } if except && !except.empty?
+      only = Array(only)
+      except = Array(except)
+      selected = all.reject { |r| except.include?(r.rule_name) }
+
+      return selected.select { |r| only.include?(r.rule_name) } unless only.empty?
+
       selected.select { |r| configuration.enabled?(r.rule_name) }
     end
   end

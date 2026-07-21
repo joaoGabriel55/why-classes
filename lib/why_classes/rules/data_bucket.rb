@@ -13,8 +13,8 @@ module WhyClasses
         "Class that only holds data (attr_* + field-assigning initialize) -> use Struct or Data."
       end
 
-      def self.autocorrectable?
-        true
+      def self.tier
+        :suggested
       end
 
       def on_class(node)
@@ -52,7 +52,6 @@ module WhyClasses
 
       def build_corrector(node, _shape, analysis)
         return nil if analysis.nil?
-        return nil unless configuration.autocorrect?(self.class.rule_name)
 
         name = H.class_name(node)
         replacement = analysis.replacement(name)
